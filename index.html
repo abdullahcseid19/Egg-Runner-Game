@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Egg Runner Game</title>
+
+<style>
+body{
+    margin:0;
+    background:#222;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+    font-family:Arial;
+}
+
+/* Game Area */
+#game{
+    width:500px;
+    height:400px;
+    position:relative;
+    overflow:hidden;
+    border:4px solid #fff;
+    background:url("assets/background.png");
+    background-size:cover;
+    animation: roadMove 3s linear infinite;
+}
+
+/* Road moving effect */
+@keyframes roadMove{
+    from{background-position:0 0;}
+    to{background-position:-500px 0;}
+}
+
+/* Player */
+#player{
+    width:50px;
+    height:60px;
+    position:absolute;
+    bottom:10px;
+    left:225px;
+    background:url("assets/player.png") center/cover no-repeat;
+    animation: run 0.3s infinite alternate;
+}
+
+/* Fake running animation */
+@keyframes run{
+    from{transform:translateY(0);}
+    to{transform:translateY(2px);}
+}
+
+/* Egg */
+#egg{
+    width:30px;
+    height:40px;
+    position:absolute;
+    top:-50px;
+    background:url("assets/egg.png") center/cover no-repeat;
+}
+
+/* Scoreboard */
+#score,#high{
+    position:absolute;
+    left:10px;
+    color:white;
+    font-weight:bold;
+    font-size:18px;
+}
+#score{top:10px;}
+#high{top:40px;}
+
+/* Game Over Screen */
+#gameOver{
+    position:absolute;
+    inset:0;
+    background:rgba(0,0,0,0.8);
+    display:none;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    color:white;
+}
+#gameOver button{
+    padding:10px 20px;
+    font-size:16px;
+    cursor:pointer;
+}
+</style>
+</head>
+
+<body>
+
+<div id="game">
+    <div id="score">Score: 0</div>
+    <div id="high">High Score: 0</div>
+
+    <div id="player"></div>
+    <div id="egg"></div>
+
+    <div id="gameOver">
+        <h1>Game Over</h1>
+        <p id="finalScore"></p>
+        <button onclick="location.reload()">Restart</button>
+    </div>
+</div>
+
+<script>
+/* ELEMENTS */
+const game = document.getElementById("game");
+const player = document.getElementById("player");
+const egg = document.getElementById("egg");
+const scoreText = document.getElementById("score");
+const highText = document.getElementById("high");
+const overScreen = document.getElementById("gameOver");
+const finalScore = document.getElementById("finalScore");
+
+const gameOverSound = new Audio("assets/gameover.mp3");
+
+/* VARIABLES */
+let playerBottom = 10;
+let playerLeft = 225;
+const moveSpeed = 10;
+
+let jumping = false;
+let eggTop = -50;
+let eggSpeed = 3;
+let score = 0;
+let gameOver = false;
+
+player.style.left = playerLeft + "px";
+
+/* High Score */
+let highScore = localStorage.getItem("eggHigh") || 0;
+highText.innerText = "High Score: " + highScore;
+
+/* Jump Function */
+function jump(){
+    if(jumping || gameOver) return;
+    jumping = true;
+
+    let up = setInterval(()=>{
+        if(playerBottom >= 120){
+            clearInterval(up);
+            let down = setInterval(()=>{
+                if(playerBottom <= 10){
+                    clearInterval(down);
+                    jumping = false;
+                    playerBottom = 10;
+                }
+                playerBottom -= 5;
+                player.style.bottom = playerBottom + "px";
+            },20);
+        }
+        playerBottom += 5;
+        player.style.bottom = playerBottom + "px";
+    },20);
+}
+
+/* Keyboard + Mobile Control */
+document.addEventListener("keydown", e=>{
+    if(e.code === "Space") jump();
+
+    // Move Left
+    if(e.code === "ArrowLeft" || e.code === "KeyA"){
+        if(playerLeft > 0){
+            playerLeft -= moveSpeed;
+            player.style.left = playerLeft + "px";
+        }
+    }
+
+    // Move Right
+    if(e.code === "ArrowRight" || e.code === "KeyD"){
+        if(playerLeft < game.offsetWidth - player.offsetWidth){
+            playerLeft += moveSpeed;
+            player.style.left = playerLeft + "px";
+        }
+    }
+});
+
+/* Mobile Tap Jump */
+game.addEventListener("click", jump);
+
+/* Egg Fall */
+function eggFall(){
+    eggTop = -50;
+    egg.style.top = eggTop + "px";
+    egg.style.left = Math.random() * (game.offsetWidth - 30) + "px";
+
+    let fall = setInterval(()=>{
+        if(gameOver){ clearInterval(fall); return; }
+
+        eggTop += eggSpeed;
+        egg.style.top = eggTop + "px";
+
+        const pRect = player.getBoundingClientRect();
+        const eRect = egg.getBoundingClientRect();
+
+        if(
+            eRect.bottom >= pRect.top &&
+            eRect.left <= pRect.right &&
+            eRect.right >= pRect.left
+        ){
+            gameOver = true;
+            gameOverSound.play();
+            finalScore.innerText = "Score: " + score;
+            overScreen.style.display = "flex";
+
+            if(score > highScore){
+                localStorage.setItem("eggHigh", score);
+            }
+        }
+
+        if(eggTop > game.offsetHeight){
+            clearInterval(fall);
+            score++;
+            eggSpeed += 0.3;
+            scoreText.innerText = "Score: " + score;
+            eggFall();
+        }
+    },20);
+}
+
+eggFall();
+</script>
+
+</body>
+</html>
